@@ -60,6 +60,8 @@ pub struct Icon {
     pub name: String,
     pub output_path: String,
     pub project_path: Option<String>,
+    pub android: Option<Android>,
+    pub ios: Option<Ios>,
 
     pub transform: Option<IconTransformConf>,
     pub transform_win: Option<IconTransformConf>,
@@ -77,6 +79,51 @@ pub enum GenerateIconType {
     Tauri,
     #[serde(rename = "custom")]
     Custom,
+    #[serde(rename = "android")]
+    Android,
+    #[serde(rename = "ios")]
+    Ios,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Mode {
+    #[default]
+    Adaptive,
+    Legacy,
+    Both,
+}
+
+#[derive(Debug, Clone, serde::Deserialize)]
+#[serde(untagged)]
+pub enum Monochrome {
+    Enabled(bool),
+    Image(String),
+}
+
+#[derive(Debug, Default, Clone, serde::Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Android {
+    pub mode: Mode,
+    pub foreground: Option<String>,
+    pub background: Option<String>,
+    pub monochrome: Option<Monochrome>,
+    pub foreground_inset: Option<f64>,
+}
+
+#[derive(Debug, Clone, serde::Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Ios {
+    pub asset_catalog: String,
+    pub app_icon: String,
+}
+impl Default for Ios {
+    fn default() -> Self {
+        Self {
+            asset_catalog: "App/Assets.xcassets".into(),
+            app_icon: "AppIcon".into(),
+        }
+    }
 }
 
 impl Icon {

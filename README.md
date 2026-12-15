@@ -1,12 +1,16 @@
 # app_scripts
 
-用一个 `app_scripts.toml` 管理项目命令、图标和版本发布。只在信任的项目中运行脚本。源代码含独立 Cargo.lock，可从本地安装，也可以在仓库发布后从 Git 安装。
+用一个 `app_scripts.toml` 管理项目命令、图标和版本发布。只在信任的项目中运行脚本。
+
+## 安装与更新
+
+安装 Rust nightly 后，可在任意目录运行以下命令。GitHub 默认分支有新提交时，重新执行同一条命令即可更新。
 
 ~~~sh
-cargo install --locked --path .
-# 远端地址由使用者提供，也可以用 --rev 固定版本
-cargo install --locked --git "$APP_SCRIPTS_GIT" app_scripts
+cargo +nightly install --locked --git https://github.com/luoluoqixi/app_scripts.git
 ~~~
+
+需要固定版本时，在命令末尾追加 `--rev <提交哈希>`。
 
 ## 项目与脚本
 
@@ -36,7 +40,61 @@ app_scripts run dev -- --fps
 
 ## 图标
 
-[完整示例](examples/app_scripts.toml) 展示内置命令的实际配置。`app_scripts run icon` 从 `icon.common.icon` 读取源文件。`[[icon.outputs]]` 声明输出。custom 根据扩展名写 PNG、ICO、ICNS。transform 支持 default_mask、custom_mask、blank_size 与 resize，单项 transform 整表覆盖公共配置。所有文件路径相对项目根。flutter 和 tauri 需要 project_path 与对应的 Dart 或 Cargo 工具。
+运行 `app_scripts run icon`，工具从 `icon.common.icon` 读取原图，按 `[[icon.outputs]]` 生成各平台资源。参见[完整示例](examples/app_scripts.toml)。原图、遮罩、图层、`output_path` 和 `project_path` 均相对项目根解析。请将输入与生成文件分开放置。
+
+`transform` 支持 `default_mask`、`custom_mask`、`blank_size` 和 `resize`。遮罩与原图需同尺寸。单项变换会整表覆盖公共变换。`custom` 根据扩展名输出 PNG、ICO 或 ICNS。`flutter` 和 `tauri` 需要 `project_path` 与对应的 Dart 或 Cargo 工具。原生 Android 和 iOS 输出会同时写入 `output_path` 指定的平台 PNG 和 `project_path` 下的应用资源，无需安装移动端 SDK 即可生成图标。
+
+### Android
+
+```toml
+[[icon.outputs]]
+name = "android"
+type = "android"
+project_path = "platform/android"
+output_path = "icons/icon_android.png"
+
+[icon.outputs.android]
+mode = "adaptive"
+foreground_inset = 0.16
+# foreground = "icons/android/foreground.png"
+# background = "icons/android/background.png"
+# monochrome = "icons/android/monochrome.png"
+```
+
+资源生成到 `project_path/app/src/main/res/`。在 `AndroidManifest.xml` 的 `application` 上设置 `android:icon="@mipmap/ic_launcher"` 和 `android:roundIcon="@mipmap/ic_launcher_round"`。工具不修改 Manifest。
+
+| `mode` | 生成内容 |
+| --- | --- |
+| `adaptive`（默认） | `mipmap-anydpi-v26` 中的两个入口 XML，前景、单色和图片背景按 mdpi 到 xxxhdpi 输出 108、162、216、324、432 px，纯色背景写入 `values` |
+| `legacy` | 根据完整平台图生成普通及圆形 PNG，尺寸为 48、72、96、144、192 px。请移除自适应图层和留白配置 |
+| `both` | 同时生成以上两套资源，适用于需要兼容 API 26 以下设备的项目 |
+
+自适应图层可逐项覆盖。图片一律使用正方形 PNG。
+
+- `foreground` 接受透明底前景。省略时从纯色背景与单色标志中分离前景，保留边缘的半透明像素。原图本身是透明底时可直接作为前景，此时需要指定背景。
+- `background` 接受 `"#RRGGBB"` 或完全不透明的背景图。省略时取平台图四边一致的不透明底色。复杂图案无法可靠分离时，请同时提供前景与背景。
+- `monochrome` 省略或设为 `true` 时使用最终前景的 Alpha 生成白色单色图。传入透明底图片时使用该图的 Alpha，设为 `false` 关闭单色图层。
+- `foreground_inset` 控制前景与单色图每边的留白比例，范围为 `[0, 0.5)`，默认 `0.0`。背景始终铺满画布。自适应图层配置不影响完整平台图和传统图标。
+
+请保留 `project_path/app_scripts.icons.json` 并与 Android 资源一并提交。切换模式或关闭图层时，工具根据清单中的 SHA-256 摘要清理未改动的旧资源。遇到同名但内容不同的未托管文件或手动修改的资源时，生成会停止。请先备份或移走冲突文件。
+
+### iOS
+
+```toml
+[[icon.outputs]]
+name = "ios"
+type = "ios"
+project_path = "platform/ios"
+output_path = "icons/icon_ios.png"
+
+[icon.outputs.ios]
+asset_catalog = "App/Assets.xcassets"
+app_icon = "AppIcon"
+```
+
+`[icon.outputs.ios]` 可省略，上例为默认值。`asset_catalog` 相对 `project_path` 解析，`app_icon` 为资源名。请在 Xcode 中将对应 Asset Catalog 加入应用 target，并将 App Icon 设置为该资源名。工具不修改 Xcode 工程。
+
+平台图需为正方形且不含透明像素。工具生成 1024 × 1024 RGB PNG，同步到 `AppIcon.appiconset/AppIcon.png`，首次生成时补齐 `Contents.json`。已有图标集需包含同名的 iOS 通用 1024 × 1024 条目。其他深色、着色等条目会保留，条目不匹配时会报错。
 
 ## 版本发布
 

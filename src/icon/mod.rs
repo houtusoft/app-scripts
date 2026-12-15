@@ -1,5 +1,7 @@
+mod android;
 pub mod config;
 mod fs;
+mod native;
 
 use anyhow::Result;
 use anyhow::{Context, ensure};
@@ -11,20 +13,14 @@ use image::{
         png::{CompressionType, FilterType, PngEncoder},
     },
 };
-use std::{
-    io::BufWriter,
-    path::{Path, PathBuf},
-};
-use std::{io::Write, process::Command};
+use std::path::{Path, PathBuf};
+use std::process::Command;
 
 use config::{GenerateIconType, GenerateTarget, IconConfig, IconTransformConf};
 
-fn save_img(img: &RgbaImage, file_path: &Path) -> Result<()> {
-    let parent = file_path.parent().context("缺少图标目录")?;
-    std::fs::create_dir_all(parent)?;
-    let mut tmp = tempfile::NamedTempFile::new_in(parent)?;
-    let mut buffer = BufWriter::new(&mut tmp);
-    let writer = &mut buffer;
+fn encode(img: &RgbaImage, file_path: &Path) -> Result<Vec<u8>> {
+    let mut bytes = Vec::new();
+    let writer = &mut bytes;
     let lower_file_path = file_path.to_string_lossy().to_lowercase();
     if lower_file_path.ends_with(".png") {
         let encoder =
@@ -75,10 +71,7 @@ fn save_img(img: &RgbaImage, file_path: &Path) -> Result<()> {
             .map_err(|e| anyhow::anyhow!("icns write error: {e:#?}"))?;
     };
 
-    buffer.flush()?;
-    drop(buffer);
-    tmp.persist(file_path)?;
-    Ok(())
+    Ok(bytes)
 }
 
 /// 用遮罩的 Alpha 替换原图透明度
@@ -131,10 +124,12 @@ fn resolved(path: &Path) -> Result<PathBuf> {
     Ok(resolved(parent)?.join(path.file_name().context("缺少文件名")?))
 }
 const PLATFORMS: [&str; 5] = ["win", "mac", "linux", "android", "ios"];
-fn jobs<'a>(
-    root: &Path,
-    conf: &'a IconConfig,
-) -> Result<Vec<(PathBuf, Option<&'a IconTransformConf>)>> {
+struct Job<'a> {
+    dest: PathBuf,
+    transform: Option<&'a IconTransformConf>,
+    output: &'a config::Icon,
+}
+fn jobs<'a>(root: &Path, conf: &'a IconConfig) -> Result<Vec<Job<'a>>> {
     ensure!(!conf.outputs.is_empty(), "icon.outputs 不能为空");
     let mut jobs = Vec::new();
     for output in &conf.outputs {
@@ -144,7 +139,11 @@ fn jobs<'a>(
         );
         let dest = root.join(&output.output_path);
         let (base, win, mac, linux, android, ios) = output.get_transform(&conf.common);
-        if matches!(output.r#type, GenerateIconType::Custom) {
+        native::validate(output)?;
+        if !matches!(
+            output.r#type,
+            GenerateIconType::Flutter | GenerateIconType::Tauri
+        ) {
             ensure!(
                 matches!(
                     dest.extension()
@@ -156,7 +155,16 @@ fn jobs<'a>(
                 "图标格式无效 {}",
                 dest.display()
             );
-            jobs.push((dest, base));
+            let transform = match output.r#type {
+                GenerateIconType::Android => android.or(base),
+                GenerateIconType::Ios => ios.or(base),
+                _ => base,
+            };
+            jobs.push(Job {
+                dest,
+                transform,
+                output,
+            });
         } else {
             ensure!(
                 output.project_path.is_some(),
@@ -164,7 +172,11 @@ fn jobs<'a>(
                 output.name
             );
             for (os, tr) in PLATFORMS.iter().zip([win, mac, linux, android, ios]) {
-                jobs.push((dest.join(format!("icon_{os}.png")), tr.or(base)));
+                jobs.push(Job {
+                    dest: dest.join(format!("icon_{os}.png")),
+                    transform: tr.or(base),
+                    output,
+                });
             }
         }
     }
@@ -179,8 +191,13 @@ fn protected_paths(root: &Path, conf: &IconConfig) -> Result<Vec<PathBuf>> {
     if let Some(mask) = &conf.common.mask_path {
         inputs.push(resolved(&root.join(mask))?);
     }
-    for (_, tr) in &jobs {
-        if let Some(t) = tr {
+    for job in &jobs {
+        if let Some(config) = &job.output.android {
+            for path in config.inputs() {
+                inputs.push(resolved(&root.join(path))?);
+            }
+        }
+        if let Some(t) = job.transform {
             if let Some(mask) = &t.custom_mask {
                 inputs.push(resolved(&root.join(mask))?);
             } else if t.default_mask == Some(true) {
@@ -191,14 +208,8 @@ fn protected_paths(root: &Path, conf: &IconConfig) -> Result<Vec<PathBuf>> {
             }
         }
     }
-    for (dest, _) in jobs {
-        let target = resolved(&dest)?;
-        ensure!(
-            !dest.is_symlink() && !inputs.contains(&target),
-            "图标输出路径冲突 {}",
-            dest.display()
-        );
-        inputs.push(target);
+    for job in jobs {
+        native::reserve(&mut inputs, &job.dest)?;
     }
     Ok(inputs)
 }
@@ -208,8 +219,13 @@ pub fn generate(root: &Path, conf: &IconConfig) -> Result<()> {
     let source = image::open(&input)
         .with_context(|| input.display().to_string())?
         .into_rgba8();
-    let mut images = Vec::new();
-    for (dest, tr) in jobs(root, conf)? {
+    let mut batch = native::Batch::default();
+    for Job {
+        dest,
+        transform: tr,
+        output,
+    } in jobs(root, conf)?
+    {
         let mut img = source.clone();
         if let Some(t) = tr {
             if let Some(mask) = t.custom_mask.as_ref().or_else(|| {
@@ -241,19 +257,56 @@ pub fn generate(root: &Path, conf: &IconConfig) -> Result<()> {
                 );
             }
         }
-        images.push((dest, img));
+        if matches!(
+            output.r#type,
+            GenerateIconType::Ios | GenerateIconType::Android
+        ) {
+            ensure!(
+                img.width() == img.height(),
+                "{} 图标必须为正方形",
+                output.name
+            );
+            let project = root.join(output.project_path.as_ref().context("缺少 project_path")?);
+            match output.r#type {
+                GenerateIconType::Ios => {
+                    ensure!(
+                        img.pixels().all(|p| p[3] == 255),
+                        "iOS 图标包含透明像素，无法无损去除 Alpha"
+                    );
+                    img = image::imageops::resize(
+                        &img,
+                        1024,
+                        1024,
+                        image::imageops::FilterType::Lanczos3,
+                    );
+                    batch.ios(
+                        &project,
+                        &output.ios.clone().unwrap_or_default(),
+                        &img,
+                        &mut protected,
+                    )?;
+                }
+                GenerateIconType::Android => android::prepare(
+                    root,
+                    &project,
+                    &output.android.clone().unwrap_or_default(),
+                    &img,
+                    &mut batch,
+                    &mut protected,
+                )?,
+                _ => unreachable!(),
+            }
+        }
+        batch.write(dest.clone(), encode(&img, &dest)?);
     }
-    for (dest, img) in images {
-        save_img(&img, &dest).with_context(|| dest.display().to_string())?;
-        println!("已生成 {}", dest.display());
-    }
+    batch.apply()?;
     for output in &conf.outputs {
         let Some(dir) = &output.project_path else {
             continue;
         };
         let project = root.join(dir);
         match output.r#type {
-            GenerateIconType::Custom => (),
+            GenerateIconType::Custom | GenerateIconType::Ios | GenerateIconType::Android => (),
             GenerateIconType::Flutter => ensure!(
                 Command::new("dart")
                     .current_dir(project)
