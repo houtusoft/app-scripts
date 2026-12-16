@@ -39,6 +39,32 @@ fn root_resolution_matrix() {
 }
 #[cfg(unix)]
 #[test]
+fn single_script_owns_the_foreground_process() {
+    let root = tempfile::tempdir().unwrap();
+    fs::write(
+        root.path().join("app_scripts.toml"),
+        r#"schema_version=1
+[scripts]
+console=['sh','-c','echo $$']
+"#,
+    )
+    .unwrap();
+    let child = cli(root.path())
+        .args(["run", "console"])
+        .stdout(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    let pid = child.id();
+    let out = child.wait_with_output().unwrap();
+    assert!(out.status.success());
+    assert_eq!(
+        String::from_utf8(out.stdout).unwrap().trim(),
+        pid.to_string()
+    );
+}
+
+#[cfg(unix)]
+#[test]
 fn argv_round_trip() {
     let t = tempfile::tempdir().unwrap();
     let root = t.path();

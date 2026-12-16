@@ -44,6 +44,15 @@ enum Task {
     Script(Vec<OsString>),
 }
 pub fn run() -> Result<u8> {
+    run_inner(false)
+}
+
+/// 仅供独立 CLI 入口使用，允许将前台进程交给最终命令。库调用仍返回调用方。
+pub fn run_cli() -> Result<u8> {
+    run_inner(true)
+}
+
+fn run_inner(allow_exec: bool) -> Result<u8> {
     let cli = Cli::parse();
     if cli.licenses {
         println!(
@@ -101,7 +110,7 @@ pub fn run() -> Result<u8> {
             };
             let commands = script.commands()?;
             ensure!(!commands.is_empty(), "{name} 不支持当前平台");
-            return runner::run(&root.dir, commands, rest);
+            return runner::run(&root.dir, commands, rest, allow_exec);
         }
     }
     Ok(0)

@@ -22,7 +22,7 @@ impl Drop for Group {
         }
     }
 }
-pub fn run(root: &Path, commands: Vec<Cmd>, extra: &[OsString]) -> Result<u8> {
+pub fn run(root: &Path, commands: Vec<Cmd>, extra: &[OsString], _allow_exec: bool) -> Result<u8> {
     let mut serial = Vec::new();
     let mut services = Vec::new();
     for (i, c) in commands.iter().enumerate() {
@@ -44,6 +44,16 @@ pub fn run(root: &Path, commands: Vec<Cmd>, extra: &[OsString]) -> Result<u8> {
         } else {
             serial.push(cmd);
         }
+    }
+    // 单命令直接接管前台，避免 Ctrl+C 后外层先退出，子进程的尾部日志覆盖 Shell 提示符。
+    #[cfg(unix)]
+    if _allow_exec
+        && services.is_empty()
+        && let [cmd] = serial.as_mut_slice()
+    {
+        use std::os::unix::process::CommandExt;
+        return Err(cmd.exec())
+            .with_context(|| format!("无法执行 {:?}，请检查 PATH 和安装位置", cmd.get_program()));
     }
     for mut cmd in serial {
         let status = cmd
