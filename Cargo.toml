@@ -1,8 +1,9 @@
 [package]
-name = "app_scripts"
+name = "app-scripts"
 version = "0.1.0"
 edition = "2024"
 license = "MIT"
+repository = "https://github.com/houtusoft/app-scripts"
 description = "项目脚本、图标与版本发布工具"
 
 [dependencies]

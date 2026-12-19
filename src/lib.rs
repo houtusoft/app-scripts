@@ -101,7 +101,7 @@ fn run_inner(allow_exec: bool) -> Result<u8> {
             let (name, rest) = args.split_first().context("缺少命令名")?;
             let name = name.to_str().context("无效的命令名")?;
             let Some(script) = config.scripts.get(name) else {
-                bail!("未知命令 {name}，请运行 app_scripts list")
+                bail!("未知命令 {name}，请运行 app-scripts list")
             };
             let rest = if rest.first().is_some_and(|s| s == "--") {
                 &rest[1..]

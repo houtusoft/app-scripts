@@ -1,6 +1,6 @@
 use std::{fs, path::Path, process::Command};
 fn cli(root: &Path) -> Command {
-    let mut c = Command::new(env!("CARGO_BIN_EXE_app_scripts"));
+    let mut c = Command::new(env!("CARGO_BIN_EXE_app-scripts"));
     c.current_dir(root);
     c
 }

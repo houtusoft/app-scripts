@@ -21,7 +21,7 @@ fn generate(root: &Path, conf: &str, success: bool) -> String {
         format!("schema_version=1\n[icon.common]\nicon='source.png'\n{conf}"),
     )
     .unwrap();
-    let out = Command::new(env!("CARGO_BIN_EXE_app_scripts"))
+    let out = Command::new(env!("CARGO_BIN_EXE_app-scripts"))
         .current_dir(root)
         .args(["run", "icon"])
         .output()

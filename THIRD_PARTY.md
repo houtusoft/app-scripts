@@ -1,6 +1,6 @@
-# 代码来源与许可
+# 第三方代码与许可
 
-脚本和图标模块来自 luoluoqixi/lonanote 的 tools/run、tools/utils 和 tools/icon_gen。发布模块改编自 Hannes De Valkeneer 的 convco，保留 [MIT 原文](licenses/convco-MIT.txt)。使用 luoluoqixi/convco 0.6.2 的提交解析、测试、升版和日志排版算法，结合 convco/convco 0.7.2 的大小写处理、稳定版本筛选与测试设计。已调整 emoji、破坏性变更识别、配置格式和历史区间。以下是所依据源码的 SHA-256。
+发布模块改编自 Hannes De Valkeneer 的 convco，保留 [MIT 原文](licenses/convco-MIT.txt)。使用 convco 0.6.2 的提交解析、测试、升版和日志排版算法，结合 convco/convco 0.7.2 的大小写处理、稳定版本筛选与测试设计。已调整 emoji、破坏性变更识别、配置格式和历史区间。以下是所依据源码的 SHA-256。
 
 - 0.6.2 src/conventional/commits.rs  028fe75b557134008e6160b010b72022a32fb544cf13d6cae52fa428c0c31601
 - 0.6.2 src/utils.rs  7a46045c3ad55a65c584e9597fd363dfba1fd76bedfdf2050b98c0484d6fda7c

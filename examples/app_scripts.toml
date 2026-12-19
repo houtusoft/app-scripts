@@ -1,33 +1,33 @@
-# 迁移样例。正式切换时将本文件放在应用根目录，命名为 app_scripts.toml。
+# 配置样例。将其放在应用根目录，命名为 app_scripts.toml。
 schema_version = 1
 
 [scripts]
-dev = ["nsh_build", "dev"]
-"dev:ios" = ["nsh_build", "dev", "ios"]
-"dev:android" = ["nsh_build", "dev", "android"]
-"init:ios" = ["nsh_build", "init", "ios"]
-"init:android" = ["nsh_build", "init", "android"]
-doctor = ["nsh_build", "doctor"]
+dev = ["nsh-build", "dev"]
+"dev:ios" = ["nsh-build", "dev", "ios"]
+"dev:android" = ["nsh-build", "dev", "android"]
+"init:ios" = ["nsh-build", "init", "ios"]
+"init:android" = ["nsh-build", "init", "android"]
+doctor = ["nsh-build", "doctor"]
 
-build = ["nsh_build", "build"]
-"build:mac" = ["nsh_build", "build", "macos"]
-"build:win" = ["nsh_build", "build", "windows"]
-"build:linux" = ["nsh_build", "build", "linux"]
-"build:ios" = ["nsh_build", "build", "ios"]
-"build:android" = ["nsh_build", "build", "android"]
+build = ["nsh-build", "build"]
+"build:mac" = ["nsh-build", "build", "macos"]
+"build:win" = ["nsh-build", "build", "windows"]
+"build:linux" = ["nsh-build", "build", "linux"]
+"build:ios" = ["nsh-build", "build", "ios"]
+"build:android" = ["nsh-build", "build", "android"]
 
-package = ["nsh_build", "package"]
-"package:mac" = ["nsh_build", "package", "macos"]
-"package:win" = ["nsh_build", "package", "windows"]
-"package:linux" = ["nsh_build", "package", "linux"]
-"package:ios" = ["nsh_build", "package", "ios"]
-"package:android" = ["nsh_build", "package", "android"]
+package = ["nsh-build", "package"]
+"package:mac" = ["nsh-build", "package", "macos"]
+"package:win" = ["nsh-build", "package", "windows"]
+"package:linux" = ["nsh-build", "package", "linux"]
+"package:ios" = ["nsh-build", "package", "ios"]
+"package:android" = ["nsh-build", "package", "android"]
 
 # 工具迁出后，各自检查自己的 workspace。
 lint = ["cargo", "clippy", "--workspace", "--all-targets", "--", "-D", "warnings"]
 "lint:rust" = ["cargo", "clippy", "--workspace", "--all-targets", "--", "-D", "warnings"]
 
-# app_scripts run icon 直接调用内置模块，无需 scripts.icon。
+# app-scripts run icon 直接调用内置模块，无需 scripts.icon。
 [icon.common]
 icon = "tools/assets/icons/icon.png"
 mask_path = "tools/assets/icons/mask.png"

@@ -1,4 +1,4 @@
-# app_scripts
+# app-scripts
 
 用一个 `app_scripts.toml` 管理项目命令、图标和版本发布。只在信任的项目中运行脚本。
 
@@ -7,7 +7,7 @@
 安装 Rust nightly 后，可在任意目录运行以下命令。GitHub 默认分支有新提交时，重新执行同一条命令即可更新。
 
 ~~~sh
-cargo +nightly install --locked --git https://github.com/luoluoqixi/app_scripts.git
+cargo +nightly install --locked --git https://github.com/houtusoft/app-scripts.git
 ~~~
 
 需要固定版本时，在命令末尾追加 `--rev <提交哈希>`。
@@ -18,8 +18,8 @@ cargo +nightly install --locked --git https://github.com/luoluoqixi/app_scripts.
 schema_version = 1
 
 [scripts]
-dev = ["nsh_build", "dev"]
-"dev:ios" = ["nsh_build", "dev", "ios"]
+dev = ["nsh-build", "dev"]
+"dev:ios" = ["nsh-build", "dev", "ios"]
 
 [scripts.verify]
 description = "检查代码"
@@ -29,18 +29,18 @@ cmds = [
 ]
 ~~~
 
-`app_scripts list` 列出命令，`app_scripts check` 只检查配置。`app_scripts run dev:ios` 从当前目录向上找最近的配置。`--app-scripts FILE` 指定文件，默认以它所在目录为根。`--project-root DIR` 独立指定项目根，未显式给文件时用该目录的 app_scripts.toml。两者都相对启动目录解释，放在 run 之前。
+`app-scripts list` 列出命令，`app-scripts check` 只检查配置。`app-scripts run dev:ios` 从当前目录向上找最近的配置。`--app-scripts FILE` 指定文件，默认以它所在目录为根。`--project-root DIR` 独立指定项目根，未显式给文件时用该目录的 app_scripts.toml。两者都相对启动目录解释，放在 run 之前。
 
 ~~~sh
-app_scripts --app-scripts /shared/scripts.toml --project-root /work/app run verify
-app_scripts run dev -- --fps
+app-scripts --app-scripts /shared/scripts.toml --project-root /work/app run verify
+app-scripts run dev -- --fps
 ~~~
 
 脚本直接执行参数数组。脚本名后的首个 `--` 会被移除，额外参数追加到最后一条命令。支持 `cmds_windows`、`cmds_macos`、`cmds_linux` 覆写。串行任务失败即停止。`always_run = true` 的任务最后一起启动，任一退出即清理其余进程。普通任务默认继承输入，常驻任务最多一项可用 `inherit_stdio` 或 `always_run_receive_input` 接收输入。`help`、`icon` 和 `release` 为保留名。缺少外部程序时请自行安装，工具不会自动安装它们。
 
 ## 图标
 
-运行 `app_scripts run icon`，工具从 `icon.common.icon` 读取原图，按 `[[icon.outputs]]` 生成各平台资源。参见[完整示例](examples/app_scripts.toml)。原图、遮罩、图层、`output_path` 和 `project_path` 均相对项目根解析。请将输入与生成文件分开放置。
+运行 `app-scripts run icon`，工具从 `icon.common.icon` 读取原图，按 `[[icon.outputs]]` 生成各平台资源。参见[完整示例](examples/app_scripts.toml)。原图、遮罩、图层、`output_path` 和 `project_path` 均相对项目根解析。请将输入与生成文件分开放置。
 
 `transform` 支持 `default_mask`、`custom_mask`、`blank_size` 和 `resize`。遮罩与原图需同尺寸。单项变换会整表覆盖公共变换。`custom` 根据扩展名输出 PNG、ICO 或 ICNS。`flutter` 和 `tauri` 需要 `project_path` 与对应的 Dart 或 Cargo 工具。原生 Android 和 iOS 输出会同时写入 `output_path` 指定的平台 PNG 和 `project_path` 下的应用资源，无需安装移动端 SDK 即可生成图标。
 
@@ -101,10 +101,10 @@ app_icon = "AppIcon"
 `release.groups` 按顺序指定 section、types、increment 和可选 hidden。增量有 major、minor、patch、none。大小写匹配忽略 ASCII 大小写，emoji 支持有无变体选择符，明确的 breaking 标志优先。默认 0.x 阶段 feat 升 patch，breaking 升 minor，可以开启 treat_major_zero_as_stable。稳定发布只以当前分支可达的稳定 SemVer 标签分段。`release.changelog` 设置 path、header，`[[release.projects]]` 指向 cargo、npm、pnpm、bun、pubspec 或 tauri-toml 项目。Cargo 虚拟工作区与独立版本的成员分别配置，继承版本的成员无需重复声明。
 
 ~~~sh
-app_scripts run release --dry-run
-app_scripts run release --minor --commit
+app-scripts run release --dry-run
+app-scripts run release --minor --commit
 # 或者，一步发布并推送
-app_scripts run release --minor --push
+app-scripts run release --minor --push
 ~~~
 
 - 默认 release 只写版本文件和完整的 Markdown 变更日志。已有稳定标签且没有需要升版的提交时不写文件。`--major`、`--minor`、`--patch` 互斥。首次发布默认 0.1.0。
@@ -113,4 +113,4 @@ app_scripts run release --minor --push
 - 网络错误会保留本地提交和标签，返回非零退出码。恢复网络后在原仓库直接执行打印的命令。推送没有强制覆盖，远端已分叉时先检查远端状态。无需再次升版或执行 release。
 - 完整历史分析使用内置 git2。Cargo 锁文件更新只调整匹配的本地包，不升级第三方依赖。其他包管理器仅在选中时需要。首次使用建议核对干运行输出，确认没有遗漏历史段落或独立管理的版本。
 
-`app_scripts --licenses` 查看许可。迁入文件来源及原始许可见 [THIRD_PARTY.md](THIRD_PARTY.md)。
+`app-scripts --licenses` 查看许可。第三方代码与原始许可见 [THIRD_PARTY.md](THIRD_PARTY.md)。
